@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+export const MAX_RECORDING_SECONDS = 15
+
 export function useAudioRecorder() {
   const [isRecording, setIsRecording] = useState(false)
   const [durationSec, setDurationSec] = useState(0)
@@ -46,7 +48,7 @@ export function useAudioRecorder() {
       setIsRecording(true)
       setDurationSec(0)
       timerRef.current = window.setInterval(() => {
-        setDurationSec((s) => s + 1)
+        setDurationSec((s) => (s >= MAX_RECORDING_SECONDS ? MAX_RECORDING_SECONDS : s + 1))
       }, 1000)
       return true
     } catch {

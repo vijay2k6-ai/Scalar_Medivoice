@@ -9,7 +9,7 @@ router = APIRouter(prefix="/api", tags=["system"])
 @router.get("/status")
 async def get_status():
     settings = get_all_settings()
-    pref = settings.get("mode_preference", "auto")
+    pref = settings.get("mode_preference", "demo")
     has_key = sarvam_service.has_api_key()
     active_mode = sarvam_service.resolve_mode(pref)
     return {
@@ -40,7 +40,7 @@ async def read_settings():
     return {
         "settings": settings,
         "sarvam_configured": sarvam_service.has_api_key(),
-        "active_mode": sarvam_service.resolve_mode(settings.get("mode_preference", "auto")),
+        "active_mode": sarvam_service.resolve_mode(settings.get("mode_preference", "demo")),
     }
 
 
@@ -51,5 +51,5 @@ async def write_settings(payload: SettingsUpdate):
     return {
         "settings": updated,
         "sarvam_configured": sarvam_service.has_api_key(),
-        "active_mode": sarvam_service.resolve_mode(updated.get("mode_preference", "auto")),
+        "active_mode": sarvam_service.resolve_mode(updated.get("mode_preference", "demo")),
     }

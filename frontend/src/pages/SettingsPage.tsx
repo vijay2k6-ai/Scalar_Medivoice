@@ -11,7 +11,7 @@ interface SettingsPageProps {
 
 export function SettingsPage({ languages, status, onStatusRefresh }: SettingsPageProps) {
   const [settings, setSettings] = useState<AppSettings>({
-    mode_preference: 'auto',
+    mode_preference: 'demo',
     default_patient_lang: 'hi-IN',
     default_doctor_lang: 'en-IN',
     emergency_contact_number: '112 / +91-1800-000-911 (Demo)',
@@ -79,10 +79,10 @@ export function SettingsPage({ languages, status, onStatusRefresh }: SettingsPag
             }
             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
           >
-            <option value="auto">Auto (Use Live Sarvam AI if key is set, else Demo Mode)</option>
-            <option value="demo">Force Demo Mode (Simulated responses, no external API calls)</option>
+            <option value="demo">Demo Mode (Default — Simulated responses, no external API calls)</option>
+            <option value="auto">Auto (Defaults to Demo Mode to conserve API credits)</option>
             <option value="live" disabled={!sarvamConfigured}>
-              Live AI Mode (Requires SARVAM_API_KEY on backend)
+              Live AI Mode (Explicit opt-in — consumes Sarvam API credits)
             </option>
           </select>
         </div>

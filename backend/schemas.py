@@ -15,13 +15,13 @@ class SettingsUpdate(BaseModel):
 
 
 class TranslateRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=2000)
+    text: str = Field(..., min_length=1, max_length=500)
     source_language_code: str = Field(..., min_length=2, max_length=16)
     target_language_code: str = Field(..., min_length=2, max_length=16)
 
 
 class TTSRequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=2500)
+    text: str = Field(..., min_length=1, max_length=300)
     language_code: str = Field(..., min_length=2, max_length=16)
     speaker: Optional[str] = None
 
@@ -29,10 +29,10 @@ class TTSRequest(BaseModel):
 class VoiceTurnTextRequest(BaseModel):
     conversation_id: Optional[int] = None
     speaker: SpeakerRole = "patient"
-    text: str = Field(..., min_length=1, max_length=2000)
+    text: str = Field(..., min_length=1, max_length=500)
     source_language: str = Field(..., min_length=2, max_length=16)
     target_language: str = Field(..., min_length=2, max_length=16)
-    generate_audio: bool = True
+    generate_audio: bool = False
 
 
 class PatientCreate(BaseModel):

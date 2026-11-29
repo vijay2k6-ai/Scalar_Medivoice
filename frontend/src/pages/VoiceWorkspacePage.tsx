@@ -9,11 +9,14 @@ import {
   Stethoscope,
   AlertCircle,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AudioPlayerButton } from '../components/AudioPlayerButton'
-import { useAudioRecorder } from '../hooks/useAudioRecorder'
+import { MAX_RECORDING_SECONDS, useAudioRecorder } from '../hooks/useAudioRecorder'
 import { api } from '../services/api'
 import type { ConversationMessage, LanguageOption, SystemStatus } from '../types'
+
+const LIVE_CONFIRM_STORAGE_KEY = 'medivoice_live_confirmed'
+const MAX_TRANSLATE_CHARS = 500
 
 interface VoiceWorkspacePageProps {
   languages: LanguageOption[]
@@ -35,8 +38,34 @@ export function VoiceWorkspacePage({
   const [textInput, setTextInput] = useState('')
   const [processingState, setProcessingState] = useState<'idle' | 'processing' | 'speaking'>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [demoNote, setDemoNote] = useState<string | null>(null)
+  const [showLiveConfirm, setShowLiveConfirm] = useState(false)
+  const liveConfirmResolveRef = useRef<((confirmed: boolean) => void) | null>(null)
+  const autoStoppingRef = useRef(false)
 
   const recorder = useAudioRecorder()
+
+  const confirmLiveCreditUse = useCallback((): Promise<boolean> => {
+    if (status?.active_mode !== 'live') return Promise.resolve(true)
+    if (typeof window !== 'undefined' && window.sessionStorage.getItem(LIVE_CONFIRM_STORAGE_KEY) === '1') {
+      return Promise.resolve(true)
+    }
+    return new Promise((resolve) => {
+      liveConfirmResolveRef.current = resolve
+      setShowLiveConfirm(true)
+    })
+  }, [status?.active_mode])
+
+  const handleLiveConfirmChoice = (accepted: boolean) => {
+    setShowLiveConfirm(false)
+    if (accepted && typeof window !== 'undefined') {
+      window.sessionStorage.setItem(LIVE_CONFIRM_STORAGE_KEY, '1')
+    }
+    if (liveConfirmResolveRef.current) {
+      liveConfirmResolveRef.current(accepted)
+      liveConfirmResolveRef.current = null
+    }
+  }
 
   useEffect(() => {
     if (!activeConversationId) return
@@ -60,50 +89,67 @@ export function VoiceWorkspacePage({
   const sourceLang = activeSpeaker === 'patient' ? patientLang : doctorLang
   const targetLang = activeSpeaker === 'patient' ? doctorLang : patientLang
 
-  const playAutoResponse = (msg: ConversationMessage, useBrowserTts: boolean) => {
-    if (msg.audio_base64) {
-      setProcessingState('speaking')
-      const audio = new Audio(`data:audio/wav;base64,${msg.audio_base64}`)
-      audio.onended = () => setProcessingState('idle')
-      audio.onerror = () => setProcessingState('idle')
-      audio.play().catch(() => setProcessingState('idle'))
-    } else if (useBrowserTts && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      setProcessingState('speaking')
-      const utter = new SpeechSynthesisUtterance(msg.translated_text)
-      utter.lang = msg.target_language
-      utter.onend = () => setProcessingState('idle')
-      utter.onerror = () => setProcessingState('idle')
-      window.speechSynthesis.speak(utter)
-    } else {
-      setProcessingState('idle')
+  const submitRecordedAudio = useCallback(async () => {
+    const recordedDuration = recorder.durationSec
+    const blob = await recorder.stopRecording()
+    if (!blob) {
+      setError('No audio recorded. Please try again or use text input.')
+      return
     }
-  }
+    const confirmed = await confirmLiveCreditUse()
+    if (!confirmed) {
+      setProcessingState('idle')
+      return
+    }
+    setProcessingState('processing')
+    try {
+      const res = await api.voiceTurnAudio({
+        audio: blob,
+        speaker: activeSpeaker,
+        source_language: sourceLang,
+        target_language: targetLang,
+        conversation_id: activeConversationId,
+        generate_audio: false,
+        duration_seconds: recordedDuration,
+      })
+      onConversationChange(res.message.conversation_id)
+      setMessages((prev) => [...prev, res.message])
+      setDemoNote(res.stt_note ?? res.demo_note ?? null)
+      if (res.translation_error) {
+        setError(`Translation failed: ${res.translation_error}. Showing original recognized text.`)
+      }
+      setProcessingState('idle')
+    } catch (err) {
+      setProcessingState('idle')
+      setError(err instanceof Error ? err.message : 'Voice processing failed.')
+    }
+  }, [
+    activeConversationId,
+    activeSpeaker,
+    confirmLiveCreditUse,
+    onConversationChange,
+    recorder,
+    sourceLang,
+    targetLang,
+  ])
+
+  useEffect(() => {
+    if (!recorder.isRecording) {
+      autoStoppingRef.current = false
+      return
+    }
+    if (recorder.durationSec >= MAX_RECORDING_SECONDS && !autoStoppingRef.current) {
+      autoStoppingRef.current = true
+      void submitRecordedAudio()
+    }
+  }, [recorder.durationSec, recorder.isRecording, submitRecordedAudio])
 
   const handleMicToggle = async () => {
+    if (processingState === 'processing') return
     setError(null)
+    setDemoNote(null)
     if (recorder.isRecording) {
-      const blob = await recorder.stopRecording()
-      if (!blob) {
-        setError('No audio recorded. Please try again or use text input.')
-        return
-      }
-      setProcessingState('processing')
-      try {
-        const res = await api.voiceTurnAudio({
-          audio: blob,
-          speaker: activeSpeaker,
-          source_language: sourceLang,
-          target_language: targetLang,
-          conversation_id: activeConversationId,
-          generate_audio: true,
-        })
-        onConversationChange(res.message.conversation_id)
-        setMessages((prev) => [...prev, res.message])
-        playAutoResponse(res.message, res.use_browser_tts)
-      } catch (err) {
-        setProcessingState('idle')
-        setError(err instanceof Error ? err.message : 'Voice processing failed.')
-      }
+      await submitRecordedAudio()
     } else {
       await recorder.startRecording()
     }
@@ -111,22 +157,35 @@ export function VoiceWorkspacePage({
 
   const handleSendText = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!textInput.trim()) return
+    if (processingState === 'processing') return
+    const trimmed = textInput.trim()
+    if (!trimmed) return
+    if (trimmed.length > MAX_TRANSLATE_CHARS) {
+      setError(`Message exceeds ${MAX_TRANSLATE_CHARS}-character limit.`)
+      return
+    }
     setError(null)
+    setDemoNote(null)
+    const confirmed = await confirmLiveCreditUse()
+    if (!confirmed) return
     setProcessingState('processing')
     try {
       const res = await api.voiceTurnText({
         conversation_id: activeConversationId,
         speaker: activeSpeaker,
-        text: textInput.trim(),
+        text: trimmed,
         source_language: sourceLang,
         target_language: targetLang,
-        generate_audio: true,
+        generate_audio: false,
       })
       onConversationChange(res.message.conversation_id)
       setMessages((prev) => [...prev, res.message])
       setTextInput('')
-      playAutoResponse(res.message, res.use_browser_tts)
+      setDemoNote(res.demo_note ?? null)
+      if (res.translation_error) {
+        setError(`Translation failed: ${res.translation_error}. Showing original text.`)
+      }
+      setProcessingState('idle')
     } catch (err) {
       setProcessingState('idle')
       setError(err instanceof Error ? err.message : 'Translation failed.')
@@ -137,6 +196,7 @@ export function VoiceWorkspacePage({
     onConversationChange(null)
     setMessages([])
     setError(null)
+    setDemoNote(null)
   }
 
   const getLangName = (code: string) =>
@@ -285,7 +345,7 @@ export function VoiceWorkspacePage({
         <div className="space-y-1">
           <p className="text-sm font-semibold text-slate-900">
             {recorder.isRecording
-              ? `Listening (${recorder.durationSec}s)... Tap to stop & translate`
+              ? `Listening (${recorder.durationSec}s / ${MAX_RECORDING_SECONDS}s)... Tap to stop & translate`
               : processingState === 'processing'
                 ? 'Processing speech & translation...'
                 : processingState === 'speaking'
@@ -298,22 +358,28 @@ export function VoiceWorkspacePage({
         </div>
 
         {/* Text Input Fallback */}
-        <form onSubmit={handleSendText} className="w-full max-w-2xl flex gap-2 pt-2">
-          <input
-            type="text"
-            value={textInput}
-            onChange={(e) => setTextInput(e.target.value)}
-            placeholder={`Or type ${activeSpeaker} message in ${getLangName(sourceLang)}...`}
-            className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400"
-          />
-          <button
-            type="submit"
-            disabled={!textInput.trim() || processingState === 'processing'}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-          >
-            <Send className="h-4 w-4" />
-            <span>Send</span>
-          </button>
+        <form onSubmit={handleSendText} className="w-full max-w-2xl space-y-1 pt-2">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              maxLength={MAX_TRANSLATE_CHARS}
+              value={textInput}
+              onChange={(e) => setTextInput(e.target.value)}
+              placeholder={`Or type ${activeSpeaker} message in ${getLangName(sourceLang)}...`}
+              className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400"
+            />
+            <button
+              type="submit"
+              disabled={!textInput.trim() || processingState === 'processing'}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              <Send className="h-4 w-4" />
+              <span>Send</span>
+            </button>
+          </div>
+          <p className="text-right text-[11px] text-slate-400">
+            {textInput.length}/{MAX_TRANSLATE_CHARS} characters
+          </p>
         </form>
 
         {/* Quick Sample Phrases for Instant Exploration */}
@@ -344,6 +410,13 @@ export function VoiceWorkspacePage({
           <div className="w-full max-w-2xl flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-left text-sm text-red-800">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error || recorder.micError}</span>
+          </div>
+        )}
+
+        {demoNote && (
+          <div className="w-full max-w-2xl flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm text-amber-800">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+            <span>{demoNote}</span>
           </div>
         )}
       </div>
@@ -408,6 +481,8 @@ export function VoiceWorkspacePage({
                       languageCode={m.target_language}
                       label="Play Translation"
                       compact
+                      isLiveMode={status?.active_mode === 'live'}
+                      onRequireLiveConfirm={confirmLiveCreditUse}
                     />
                   </div>
 
@@ -431,6 +506,46 @@ export function VoiceWorkspacePage({
           </div>
         )}
       </div>
+
+      {showLiveConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="live-credit-confirm-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h3 id="live-credit-confirm-title" className="text-base font-semibold text-slate-900">
+                  Confirm Live Sarvam AI Request
+                </h3>
+                <p className="text-sm text-slate-600">
+                  Live Mode is active. This request will call Sarvam AI and consume API credits.
+                  You will only be asked once during this browser session.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => handleLiveConfirmChoice(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleLiveConfirmChoice(true)}
+                className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+              >
+                Confirm &amp; Proceed
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -62,7 +62,7 @@ export const api = {
   },
 
   translate: (text: string, source_language_code: string, target_language_code: string) =>
-    request<{ translated_text: string; mode: string; is_demo: boolean }>(
+    request<{ translated_text: string; mode: string; is_demo: boolean; demo_note?: string }>(
       '/api/voice/translate',
       {
         method: 'POST',
@@ -96,6 +96,8 @@ export const api = {
       use_browser_tts: boolean
       mode: string
       is_demo: boolean
+      demo_note?: string
+      translation_error?: string | null
     }>('/api/voice/turn-text', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -109,6 +111,7 @@ export const api = {
     target_language: string
     conversation_id?: number | null
     generate_audio?: boolean
+    duration_seconds?: number
   }) => {
     const form = new FormData()
     form.append('audio', payload.audio, 'recording.webm')
@@ -118,12 +121,18 @@ export const api = {
     if (payload.conversation_id) {
       form.append('conversation_id', String(payload.conversation_id))
     }
-    form.append('generate_audio', String(payload.generate_audio ?? true))
+    form.append('generate_audio', String(payload.generate_audio ?? false))
+    if (payload.duration_seconds !== undefined) {
+      form.append('duration_seconds', String(payload.duration_seconds))
+    }
     return request<{
       message: ConversationMessage
       use_browser_tts: boolean
       mode: string
       is_demo: boolean
+      demo_note?: string
+      stt_note?: string
+      translation_error?: string | null
     }>('/api/voice/turn-audio', { method: 'POST', body: form })
   },
 
@@ -222,7 +231,7 @@ export const api = {
       mode: string
       is_demo: boolean
     }>(`/api/guidance/topics?language_code=${encodeURIComponent(language_code)}`),
-  askGuidance: (question: string, language_code: string, generate_audio = true) =>
+  askGuidance: (question: string, language_code: string, generate_audio = false) =>
     request<{
       question: string
       answer: string

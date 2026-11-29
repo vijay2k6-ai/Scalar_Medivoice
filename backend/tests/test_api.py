@@ -209,6 +209,11 @@ def test_sarvam_error_and_timeout_handling_mocked(client: TestClient):
     mock_client.__aexit__.return_value = None
 
     with patch.dict(os.environ, {"SARVAM_API_KEY": "test-invalid-key"}):
+        # Demo Mode must remain active even with key present until Live Mode is selected
+        assert client.get("/api/status").json()["active_mode"] == "demo"
+        client.put("/api/settings", json={"mode_preference": "live"})
+        assert client.get("/api/status").json()["active_mode"] == "live"
+
         with patch("services.sarvam_service.httpx.AsyncClient", return_value=mock_client):
             res = client.post(
                 "/api/voice/translate",

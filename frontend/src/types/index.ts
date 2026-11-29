@@ -48,6 +48,7 @@ export interface ConversationMessage {
   target_language: string
   audio_base64?: string | null
   is_demo: boolean | number
+  demo_note?: string | null
   created_at: string
 }
 

@@ -9,7 +9,7 @@ def get_all_settings() -> dict[str, str]:
 
 def get_mode_preference() -> str:
     settings = get_all_settings()
-    return settings.get("mode_preference", "auto")
+    return settings.get("mode_preference", "demo")
 
 
 def update_settings(updates: dict[str, str]) -> dict[str, str]:

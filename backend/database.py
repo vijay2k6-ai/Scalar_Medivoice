@@ -102,7 +102,7 @@ def seed_demo_data() -> None:
     now = utc_now()
     with get_db() as conn:
         default_settings = {
-            "mode_preference": "auto",
+            "mode_preference": "demo",
             "default_patient_lang": "hi-IN",
             "default_doctor_lang": "en-IN",
             "emergency_contact_number": "112 / +91-1800-000-911 (Demo)",
