@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { convertAudioBlobToWav } from '../utils/audioWav'
 
-export const MAX_RECORDING_SECONDS = 15
+export const MAX_RECORDING_SECONDS = 30
 
 export function useAudioRecorder() {
   const [isRecording, setIsRecording] = useState(false)

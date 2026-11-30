@@ -279,14 +279,22 @@ def test_input_length_and_audio_duration_limits(client: TestClient):
     )
     assert long_tts.status_code == 422
 
-    # Audio duration > 15s rejected
+    # Audio duration > 30s rejected
     over_duration = client.post(
         "/api/voice/stt",
         files={"audio": ("sample.webm", b"fake-audio-bytes", "audio/webm")},
-        data={"language_code": "hi-IN", "duration_seconds": "16"},
+        data={"language_code": "hi-IN", "duration_seconds": "31"},
     )
     assert over_duration.status_code == 400
-    assert "15-second" in over_duration.json()["detail"]
+    assert "30-second" in over_duration.json()["detail"]
+
+    # Audio duration within 30s (e.g., 25s) accepted in Demo Mode
+    within_duration = client.post(
+        "/api/voice/stt",
+        files={"audio": ("sample.webm", b"fake-audio-bytes", "audio/webm")},
+        data={"language_code": "hi-IN", "duration_seconds": "25"},
+    )
+    assert within_duration.status_code == 200
 
 
 def test_automatic_tts_is_disabled_on_turns(client: TestClient):
@@ -518,8 +526,8 @@ def _make_pcm_wav_bytes(duration_sec: float, sample_rate: int = 16000) -> bytes:
     return buf.getvalue()
 
 
-def test_wav_pcm_stt_accepted_and_over_15s_rejected(client: TestClient):
-    """Valid 16 kHz PCM WAV <= 15s forwards audio/wav; WAV > 15s is rejected with 400."""
+def test_wav_pcm_stt_accepted_and_over_30s_rejected(client: TestClient):
+    """Valid 16 kHz PCM WAV <= 30s forwards audio/wav; WAV > 30s is rejected with 400."""
     from unittest.mock import AsyncMock, MagicMock
 
     captured_files = []
@@ -536,8 +544,8 @@ def test_wav_pcm_stt_accepted_and_over_15s_rejected(client: TestClient):
     mock_client.__aenter__.return_value = mock_client
     mock_client.__aexit__.return_value = None
 
-    valid_wav = _make_pcm_wav_bytes(1.0)
-    too_long_wav = _make_pcm_wav_bytes(16.0)
+    valid_wav = _make_pcm_wav_bytes(20.0)
+    too_long_wav = _make_pcm_wav_bytes(31.0)
 
     with patch.dict(os.environ, {"SARVAM_API_KEY": "mock-key-no-real-calls"}):
         client.put("/api/settings", json={"mode_preference": "live"})
@@ -560,7 +568,7 @@ def test_wav_pcm_stt_accepted_and_over_15s_rejected(client: TestClient):
                 data={"language_code": "kn-IN"},
             )
             assert bad_res.status_code == 400
-            assert "15-second" in bad_res.json()["detail"]
+            assert "30-second" in bad_res.json()["detail"]
 
 
 def test_demo_mode_supports_all_11_languages_and_tts(client: TestClient):

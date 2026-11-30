@@ -40,6 +40,7 @@ export function VoiceWorkspacePage({
   const [processingState, setProcessingState] = useState<'idle' | 'processing' | 'speaking'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [demoNote, setDemoNote] = useState<string | null>(null)
+  const [limitNotice, setLimitNotice] = useState<string | null>(null)
   const [showLiveConfirm, setShowLiveConfirm] = useState(false)
   const liveConfirmResolveRef = useRef<((confirmed: boolean) => void) | null>(null)
   const autoStoppingRef = useRef(false)
@@ -141,6 +142,9 @@ export function VoiceWorkspacePage({
     }
     if (recorder.durationSec >= MAX_RECORDING_SECONDS && !autoStoppingRef.current) {
       autoStoppingRef.current = true
+      setLimitNotice(
+        `Maximum ${MAX_RECORDING_SECONDS}-second recording limit reached. Recording stopped automatically.`,
+      )
       void submitRecordedAudio()
     }
   }, [recorder.durationSec, recorder.isRecording, submitRecordedAudio])
@@ -149,6 +153,7 @@ export function VoiceWorkspacePage({
     if (processingState === 'processing') return
     setError(null)
     setDemoNote(null)
+    setLimitNotice(null)
     if (recorder.isRecording) {
       await submitRecordedAudio()
     } else {
@@ -198,6 +203,7 @@ export function VoiceWorkspacePage({
     setMessages([])
     setError(null)
     setDemoNote(null)
+    setLimitNotice(null)
   }
 
   const getLangName = (code: string) =>
@@ -346,12 +352,12 @@ export function VoiceWorkspacePage({
         <div className="space-y-1">
           <p className="text-sm font-semibold text-slate-900">
             {recorder.isRecording
-              ? `Listening (${recorder.durationSec}s / ${MAX_RECORDING_SECONDS}s)... Tap to stop & translate`
+              ? `Listening (${recorder.durationSec}s / ${MAX_RECORDING_SECONDS}s — ${Math.max(0, MAX_RECORDING_SECONDS - recorder.durationSec)}s left)... Tap to stop & translate`
               : processingState === 'processing'
                 ? 'Processing speech & translation...'
                 : processingState === 'speaking'
                   ? 'Speaking translated audio...'
-                  : `Tap microphone to speak as ${activeSpeaker === 'patient' ? 'Patient' : 'Doctor'}`}
+                  : `Tap microphone to speak as ${activeSpeaker === 'patient' ? 'Patient' : 'Doctor'} (max ${MAX_RECORDING_SECONDS}s)`}
           </p>
           <p className="text-xs text-slate-500">
             Translating {getLangName(sourceLang)} → {getLangName(targetLang)}
@@ -402,6 +408,13 @@ export function VoiceWorkspacePage({
           <div className="w-full max-w-2xl flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-left text-sm text-red-800">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error || recorder.micError}</span>
+          </div>
+        )}
+
+        {limitNotice && (
+          <div className="w-full max-w-2xl flex items-start gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-left text-sm text-teal-800">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-teal-600" />
+            <span>{limitNotice}</span>
           </div>
         )}
 

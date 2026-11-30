@@ -7,8 +7,8 @@ SARVAM_BASE_URL = "https://api.sarvam.ai"
 # Credit-conservation limits enforced on backend
 MAX_TRANSLATE_CHARS = 500
 MAX_TTS_CHARS = 300
-MAX_LIVE_AUDIO_SECONDS = 15
-MAX_LIVE_AUDIO_BYTES = 1024 * 1024  # 1 MB ceiling for 15s compressed audio in Live Mode
+MAX_LIVE_AUDIO_SECONDS = 30
+MAX_LIVE_AUDIO_BYTES = 2 * 1024 * 1024  # 2 MB ceiling for 30s WAV/WebM audio in Live Mode
 
 SUPPORTED_LANGUAGES = [
     {"code": "en-IN", "name": "English (India)", "native": "English", "tts_speaker": "shubh"},
