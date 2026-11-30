@@ -1,5 +1,5 @@
 import { Loader2, Square, Volume2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../services/api'
 
 interface AudioPlayerButtonProps {
@@ -10,6 +10,30 @@ interface AudioPlayerButtonProps {
   compact?: boolean
   isLiveMode?: boolean
   onRequireLiveConfirm?: () => Promise<boolean>
+}
+
+function base64ToWavObjectUrl(base64: string): string {
+  const binary = window.atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  const blob = new Blob([bytes], { type: 'audio/wav' })
+  return URL.createObjectURL(blob)
+}
+
+function selectSpeechVoice(languageCode: string): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null
+  const voices = window.speechSynthesis.getVoices()
+  if (!voices.length) return null
+  const target = languageCode.toLowerCase()
+  const prefix = target.split('-')[0]
+  return (
+    voices.find((v) => v.lang.toLowerCase() === target) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith(`${prefix}-`)) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith(prefix)) ||
+    null
+  )
 }
 
 export function AudioPlayerButton({
@@ -23,9 +47,18 @@ export function AudioPlayerButton({
 }: AudioPlayerButtonProps) {
   const [playing, setPlaying] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [cachedAudio, setCachedAudio] = useState<string | null>(null)
+  const [cachedAudio, setCachedAudio] = useState<{ key: string; b64: string } | null>(null)
   const [ttsError, setTtsError] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const objectUrlRef = useRef<string | null>(null)
+  const cacheKey = `${languageCode}::${text}`
+
+  const revokeObjectUrl = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+  }
 
   const stop = () => {
     if (audioRef.current) {
@@ -33,31 +66,62 @@ export function AudioPlayerButton({
       audioRef.current.currentTime = 0
       audioRef.current = null
     }
+    revokeObjectUrl()
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel()
     }
     setPlaying(false)
   }
 
+  useEffect(() => () => stop(), [])
+
   const playBase64 = (b64: string) => {
-    const audio = new Audio(`data:audio/wav;base64,${b64}`)
-    audioRef.current = audio
-    setPlaying(true)
-    audio.onended = () => setPlaying(false)
-    audio.onerror = () => setPlaying(false)
-    audio.play().catch(() => setPlaying(false))
+    stop()
+    try {
+      const url = base64ToWavObjectUrl(b64)
+      objectUrlRef.current = url
+      const audio = new Audio(url)
+      audioRef.current = audio
+      setPlaying(true)
+      audio.onended = () => {
+        revokeObjectUrl()
+        setPlaying(false)
+      }
+      audio.onerror = () => {
+        revokeObjectUrl()
+        setPlaying(false)
+        setTtsError('Unable to decode generated WAV audio.')
+      }
+      audio.play().catch(() => {
+        revokeObjectUrl()
+        setPlaying(false)
+        setTtsError('Browser blocked audio playback. Please try again.')
+      })
+    } catch {
+      setPlaying(false)
+      setTtsError('Invalid audio data received.')
+    }
   }
 
   const playBrowserTts = () => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel()
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = languageCode
-      utterance.onend = () => setPlaying(false)
-      utterance.onerror = () => setPlaying(false)
-      setPlaying(true)
-      window.speechSynthesis.speak(utterance)
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setTtsError('Browser speech synthesis is not supported in this browser.')
+      return
     }
+    stop()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = languageCode
+    const matchedVoice = selectSpeechVoice(languageCode)
+    if (matchedVoice) {
+      utterance.voice = matchedVoice
+    }
+    utterance.onend = () => setPlaying(false)
+    utterance.onerror = () => {
+      setPlaying(false)
+      setTtsError(`Browser voice for ${languageCode} is unavailable on this device.`)
+    }
+    setPlaying(true)
+    window.speechSynthesis.speak(utterance)
   }
 
   const play = async () => {
@@ -67,7 +131,7 @@ export function AudioPlayerButton({
       return
     }
     setTtsError(null)
-    const availableAudio = audioBase64 || cachedAudio
+    const availableAudio = audioBase64 || (cachedAudio?.key === cacheKey ? cachedAudio.b64 : null)
     if (availableAudio) {
       playBase64(availableAudio)
       return
@@ -86,10 +150,12 @@ export function AudioPlayerButton({
       try {
         const res = await api.tts(text, languageCode)
         if (res.audio_base64) {
-          setCachedAudio(res.audio_base64)
+          setCachedAudio({ key: cacheKey, b64: res.audio_base64 })
           playBase64(res.audio_base64)
         } else if (res.use_browser_tts) {
           playBrowserTts()
+        } else {
+          setTtsError('Sarvam TTS returned no audio.')
         }
       } catch (err) {
         setTtsError(err instanceof Error ? err.message : 'Audio generation failed.')

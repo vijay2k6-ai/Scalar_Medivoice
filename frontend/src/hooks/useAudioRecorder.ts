@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { convertAudioBlobToWav } from '../utils/audioWav'
 
 export const MAX_RECORDING_SECONDS = 15
 
@@ -69,13 +70,19 @@ export function useAudioRecorder() {
         resolve(null)
         return
       }
-      recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, {
-          type: recorder.mimeType || 'audio/webm',
+      recorder.onstop = async () => {
+        const baseMime = (recorder.mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm'
+        const rawBlob = new Blob(chunksRef.current, {
+          type: baseMime,
         })
         setIsRecording(false)
         cleanup()
-        resolve(blob.size > 0 ? blob : null)
+        if (rawBlob.size === 0) {
+          resolve(null)
+          return
+        }
+        const wavOrNormalized = await convertAudioBlobToWav(rawBlob)
+        resolve(wavOrNormalized.size > 0 ? wavOrNormalized : null)
       }
       recorder.stop()
     })

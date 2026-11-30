@@ -50,7 +50,8 @@ export const api = {
   // Voice & Translation
   stt: (audioBlob: Blob, languageCode?: string) => {
     const form = new FormData()
-    form.append('audio', audioBlob, 'recording.webm')
+    const ext = audioBlob.type.includes('wav') ? 'wav' : 'webm'
+    form.append('audio', audioBlob, `recording.${ext}`)
     if (languageCode) form.append('language_code', languageCode)
     return request<{
       transcript: string
@@ -114,7 +115,8 @@ export const api = {
     duration_seconds?: number
   }) => {
     const form = new FormData()
-    form.append('audio', payload.audio, 'recording.webm')
+    const ext = payload.audio.type.includes('wav') ? 'wav' : 'webm'
+    form.append('audio', payload.audio, `recording.${ext}`)
     form.append('speaker', payload.speaker)
     form.append('source_language', payload.source_language)
     form.append('target_language', payload.target_language)

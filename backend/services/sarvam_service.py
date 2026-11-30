@@ -30,18 +30,118 @@ LANGUAGE_MAP = {lang["code"]: lang for lang in SUPPORTED_LANGUAGES}
 # IMPORTANT: These are EXACT-MATCH overrides only. For all other input the translate()
 # method returns the original text with a clear DEMO label — it never returns an
 # unrelated translation.
-DEMO_PHRASE_TRANSLATIONS: dict[tuple[str, str], dict[str, str]] = {
-    ("hi-IN", "en-IN"): {
+_DEMO_ENGLISH_TRANSLATIONS: dict[str, dict[str, str]] = {
+    "hi-IN": {
         "मुझे कल से बुखार और सिरदर्द है।": "I have had a fever and headache since yesterday.",
+        "मेरे सीने में दर्द और सांस लेने में तकलीफ है।": "I have chest pain and difficulty breathing.",
         "मुझे पेनिसिलिन से एलर्जी है।": "I am allergic to Penicillin.",
+        "मैं पहले से मधुमेह की दवा ले रहा हूँ।": "I am already taking diabetes medication.",
         "कृपया मुझे सामान्य चिकित्सा विभाग में अपॉइंटमेंट दें।": "Please book me an appointment in the General Medicine department.",
+        "पंजीकरण काउंटर और फार्मेसी कहाँ है?": "Where are the registration counter and pharmacy?",
+        "यह एक चिकित्सीय आपात स्थिति है, कृपया तुरंत डॉक्टर को बुलाएं।": "This is a medical emergency, please call a doctor immediately.",
+        "आपको वायरल बुखार है, चिंता की कोई बात नहीं है।": "You have a viral fever, there is nothing to worry about.",
+        "कृपया यह दवा दिन में दो बार भोजन के बाद लें।": "Please take this medicine twice a day after meals.",
+        "हमें आपका रक्त परीक्षण और एक्स-रे कराना होगा।": "We need to do your blood test and X-ray.",
+        "कृपया तीन दिन बाद फॉलो-अप जांच के लिए आएं।": "Please come back after three days for a follow-up checkup.",
     },
-    ("en-IN", "hi-IN"): {
-        "Please take a deep breath and tell me where it hurts.": "कृपया गहरी सांस लें और बताएं कि दर्द कहाँ हो रहा है।",
-        "Are you currently taking any medications?": "क्या आप वर्तमान में कोई दवा ले रहे हैं?",
-        "Your appointment has been noted in the demo system.": "आपकी अपॉइंटमेंट डेमो सिस्टम में दर्ज कर ली गई है।",
+    "kn-IN": {
+        "ನನಗೆ ನಿನ್ನೆಯಿಂದ ಜ್ವರ ಮತ್ತು ತಲೆನೋವು ಇದೆ.": "I have had a fever and headache since yesterday.",
+        "ನನಗೆ ಪೆನಿಸಿಲಿನ್ ಅಲರ್ಜಿ ಇದೆ.": "I am allergic to Penicillin.",
+        "ನನಗೆ ಹೊಟ್ಟೆ ನೋವು ಮತ್ತು ವಾಂತಿ ಇದೆ.": "I have stomach pain and vomiting.",
+        "ದಯವಿಟ್ಟು ಸಾಮಾನ್ಯ ವೈದ್ಯಕೀಯ ವಿಭಾಗದಲ್ಲಿ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬುಕ್ ಮಾಡಿ.": "Please book an appointment in the General Medicine department.",
+        "ನೋಂದಣಿ ಕೌಂಟರ್ ಮತ್ತು ಔಷಧಾಲಯ ಎಲ್ಲಿ ಇದೆ?": "Where is the registration counter and pharmacy?",
+        "ದಯವಿಟ್ಟು ದಿನಕ್ಕೆ ಎರಡು ಬಾರಿ ಊಟದ ನಂತರ ಈ ಔಷಧಿ ತೆಗೆದುಕೊಳ್ಳಿ.": "Please take this medicine twice a day after meals.",
+        "ನಿಮ್ಮ ರಕ್ತ ಪರೀಕ್ಷೆ ಮತ್ತು ಎಕ್ಸ್-ರೇ ಮಾಡಬೇಕಾಗುತ್ತದೆ.": "We need to do your blood test and X-ray.",
+        "ದಯವಿಟ್ಟು ಮೂರು ದಿನಗಳ ನಂತರ ಫಾಲೋ-ಅಪ್‌ಗೆ ಬನ್ನಿ.": "Please come back after three days for a follow-up checkup.",
+    },
+    "ta-IN": {
+        "எனக்கு நேற்று முதல் காய்ச்சலும் தலைவலியும் உள்ளது.": "I have had a fever and headache since yesterday.",
+        "எனக்கு பெனிசிலின் அலர்ஜி உள்ளது.": "I am allergic to Penicillin.",
+        "தயவுசெய்து எனக்கு மருத்துவ ஆலோசனை நேரம் பதிவு செய்யுங்கள்.": "Please book a medical consultation appointment for me.",
+        "இந்த மருந்தை உணவுக்குப் பிறகு தினமும் இரண்டு முறை எடுத்துக்கொள்ளுங்கள்.": "Please take this medicine twice a day after meals.",
+    },
+    "te-IN": {
+        "నాకు నిన్నటి నుండి జ్వరం మరియు తలనొప్పి ఉంది.": "I have had a fever and headache since yesterday.",
+        "నాకు పెన్సిలిన్ అలెర్జీ ఉంది.": "I am allergic to Penicillin.",
+        "దయచేసి నాకు జనరల్ మెడిసిన్ విభాగంలో అపాయింట్‌మెంట్ ఇవ్వండి.": "Please give me an appointment in the General Medicine department.",
+        "దయచేసి భోజనం తర్వాత రోజుకు రెండుసార్లు ఈ మందు తీసుకోండి.": "Please take this medicine twice a day after meals.",
+    },
+    "ml-IN": {
+        "എനിക്ക് ഇന്നലെ മുതൽ പനിയും തലവേദനയും ഉണ്ട്.": "I have had a fever and headache since yesterday.",
+        "എനിക്ക് പെൻസിലിൻ അലർജി ഉണ്ട്.": "I am allergic to Penicillin.",
+        "ദയവായി ഭക്ഷണത്തിന് ശേഷം ദിവസവും രണ്ടുതവണ ഈ മരുന്ന് കഴിക്കുക.": "Please take this medicine twice a day after meals.",
+    },
+    "bn-IN": {
+        "গতকাল থেকে আমার জ্বর ও মাথাব্যথা হচ্ছে।": "I have had a fever and headache since yesterday.",
+        "আমার পেনিসিলিনে অ্যালার্জি আছে।": "I am allergic to Penicillin.",
+        "দয়া করে খাবারের পর দিনে দুবার এই ওষুধটি খান।": "Please take this medicine twice a day after meals.",
+    },
+    "mr-IN": {
+        "मला काल पासून ताप आणि डोकेदुखी आहे.": "I have had a fever and headache since yesterday.",
+        "मला पेनिसिलिनची ॲलर्जी आहे.": "I am allergic to Penicillin.",
+        "कृपया जेवणानंतर दिवसातून दोनदा हे औषध घ्या.": "Please take this medicine twice a day after meals.",
+    },
+    "gu-IN": {
+        "મને ગઈ કાલથી તાવ અને માથાનો દુઃખાવો છે.": "I have had a fever and headache since yesterday.",
+        "મને પેનિસિલિનની એલર્જી છે.": "I am allergic to Penicillin.",
+        "કૃપા કરીને જમ્યા પછી દિવસમાં બે વાર આ દવા લો.": "Please take this medicine twice a day after meals.",
+    },
+    "pa-IN": {
+        "ਮੈਨੂੰ ਕੱਲ੍ਹ ਤੋਂ ਬੁਖਾਰ ਅਤੇ ਸਿਰ ਦਰਦ ਹੈ।": "I have had a fever and headache since yesterday.",
+        "ਮੈਨੂੰ ਪੈਨਿਸਿਲਿਨ ਤੋਂ ਐਲਰਜੀ ਹੈ।": "I am allergic to Penicillin.",
+        "ਕਿਰਪਾ ਕਰਕੇ ਭੋਜਨ ਤੋਂ ਬਾਅਦ ਦਿਨ ਵਿੱਚ ਦੋ ਵਾਰ ਇਹ ਦਵਾਈ ਲਓ।": "Please take this medicine twice a day after meals.",
+    },
+    "od-IN": {
+        "ମୋତେ ଗତକାଲି ଠାରୁ ଜ୍ୱର ଏବଂ ମୁଣ୍ଡବିନ୍ଧା ହେଉଛି।": "I have had a fever and headache since yesterday.",
+        "ମୋର ପେନିସିଲିନ୍ ଆଲର୍ଜି ଅଛି।": "I am allergic to Penicillin.",
+        "ଦୟାକରି ଖାଇବା ପରେ ଦିନକୁ ଦୁଇଥର ଏହି ଔଷଧ ନିଅନ୍ତୁ।": "Please take this medicine twice a day after meals.",
     },
 }
+
+_DEMO_EN_TO_LANG: dict[tuple[str, str], str] = {
+    ("en-IN", "hi-IN"): {},  # placeholder built below
+}
+
+
+def _build_demo_phrase_translations() -> dict[tuple[str, str], dict[str, str]]:
+    table: dict[tuple[str, str], dict[str, str]] = {
+        ("en-IN", "hi-IN"): {
+            "Please take a deep breath and tell me where it hurts.": "कृपया गहरी सांस लें और बताएं कि दर्द कहाँ हो रहा है।",
+            "Are you currently taking any medications?": "क्या आप वर्तमान में कोई दवा ले रहे हैं?",
+            "Your appointment has been noted in the demo system.": "आपकी अपॉइंटमेंट डेमो सिस्टम में दर्ज कर ली गई है।",
+            "Please take this medicine twice a day after meals.": "कृपया यह दवा दिन में दो बार भोजन के बाद लें।",
+            "We need to do a blood test and an X-ray.": "हमें आपका रक्त परीक्षण और एक्स-रे कराना होगा।",
+            "Please come back in three days for a follow-up.": "कृपया तीन दिन बाद फॉलो-अप जांच के लिए आएं।",
+            "The registration desk is on the ground floor near the entrance.": "पंजीकरण डेस्क भूतल पर प्रवेश द्वार के पास है।",
+        },
+        ("en-IN", "kn-IN"): {
+            "Please take a deep breath and tell me where it hurts.": "ದಯವಿಟ್ಟು ಆಳವಾಗಿ ಉಸಿರು ತೆಗೆದುಕೊಳ್ಳಿ ಮತ್ತು ಎಲ್ಲಿ ನೋವಾಗುತ್ತಿದೆ ಎಂದು ಹೇಳಿ.",
+            "Are you currently taking any medications?": "ನೀವು ಪ್ರಸ್ತುತ ಯಾವುದೇ ಔಷಧಿಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳುತ್ತಿದ್ದೀರಾ?",
+            "Please take this medicine twice a day after meals.": "ದಯವಿಟ್ಟು ದಿನಕ್ಕೆ ಎರಡು ಬಾರಿ ಊಟದ ನಂತರ ಈ ಔಷಧಿ ತೆಗೆದುಕೊಳ್ಳಿ.",
+            "We need to do a blood test and an X-ray.": "ನಾವು ರಕ್ತ ಪರೀಕ್ಷೆ ಮತ್ತು ಎಕ್ಸ್-ರೇ ಮಾಡಬೇಕಾಗಿದೆ.",
+            "Please come back in three days for a follow-up.": "ದಯವಿಟ್ಟು ಮೂರು ದಿನಗಳ ನಂತರ ಫಾಲೋ-ಅಪ್‌ಗೆ ಬನ್ನಿ.",
+            "The registration desk is on the ground floor near the entrance.": "ನೋಂದಣಿ ಕೌಂಟರ್ ನೆಲ ಮಹಡಿಯ ಪ್ರವೇಶದ್ವಾರದ ಬಳಿ ಇದೆ.",
+        },
+        ("hi-IN", "kn-IN"): {
+            "मुझे कल से बुखार और सिरदर्द है।": "ನನಗೆ ನಿನ್ನೆಯಿಂದ ಜ್ವರ ಮತ್ತು ತಲೆನೋವು ಇದೆ.",
+            "मुझे पेनिसिलिन से एलर्जी है।": "ನನಗೆ ಪೆನಿಸಿಲಿನ್ ಅಲರ್ಜಿ ಇದೆ.",
+            "कृपया यह दवा दिन में दो बार भोजन के बाद लें।": "ದಯವಿಟ್ಟು ದಿನಕ್ಕೆ ಎರಡು ಬಾರಿ ಊಟದ ನಂತರ ಈ ಔಷಧಿ ತೆಗೆದುಕೊಳ್ಳಿ.",
+        },
+        ("kn-IN", "hi-IN"): {
+            "ನನಗೆ ನಿನ್ನೆಯಿಂದ ಜ್ವರ ಮತ್ತು ತಲೆನೋವು ಇದೆ.": "मुझे कल से बुखार और सिरदर्द है।",
+            "ದಯವಿಟ್ಟು ದಿನಕ್ಕೆ ಎರಡು ಬಾರಿ ಊಟದ ನಂತರ ಈ ಔಷಧಿ ತೆಗೆದುಕೊಳ್ಳಿ.": "कृपया यह दवा दिन में दो बार भोजन के बाद लें।",
+            "ದಯವಿಟ್ಟು ಮೂರು ದಿನಗಳ ನಂತರ ಫಾಲೋ-ಅಪ್‌ಗೆ ಬನ್ನಿ.": "कृपया तीन दिन बाद फॉलो-अप जांच के लिए आएं।",
+        },
+    }
+    for lang_code, phrases in _DEMO_ENGLISH_TRANSLATIONS.items():
+        table[(lang_code, "en-IN")] = dict(phrases)
+        en_to_lang = table.setdefault(("en-IN", lang_code), {})
+        for local_phrase, english_phrase in phrases.items():
+            en_to_lang.setdefault(english_phrase, local_phrase)
+    return table
+
+
+DEMO_PHRASE_TRANSLATIONS: dict[tuple[str, str], dict[str, str]] = _build_demo_phrase_translations()
 
 # Demo-mode STT: language-specific prompts shown when microphone is used in Demo Mode.
 # These are ONLY used for the microphone voice-capture path; typed text is NEVER replaced.
@@ -87,6 +187,44 @@ class SarvamAIService:
             raise SarvamServiceError("SARVAM_API_KEY is not configured.", status_code=400)
         return {"api-subscription-key": api_key}
 
+    @staticmethod
+    def _normalize_audio_upload(filename: Optional[str], content_type: Optional[str]) -> tuple[str, str]:
+        base_mime = (content_type or "audio/webm").split(";", 1)[0].strip().lower()
+        if not base_mime or base_mime == "video/webm":
+            base_mime = "audio/webm"
+        ext_map = {
+            "audio/webm": ".webm",
+            "audio/ogg": ".ogg",
+            "audio/wav": ".wav",
+            "audio/wave": ".wav",
+            "audio/x-wav": ".wav",
+            "audio/mpeg": ".mp3",
+            "audio/mp3": ".mp3",
+            "audio/mp4": ".mp4",
+            "audio/m4a": ".m4a",
+        }
+        expected_ext = ext_map.get(base_mime, ".webm")
+        clean_name = (filename or f"recording{expected_ext}").strip() or f"recording{expected_ext}"
+        if expected_ext and not clean_name.lower().endswith(expected_ext):
+            clean_name = f"{clean_name.rsplit('.', 1)[0]}{expected_ext}"
+        return clean_name, base_mime
+
+    @staticmethod
+    def _extract_error_message(resp: httpx.Response) -> str:
+        try:
+            data = resp.json()
+            if isinstance(data, dict):
+                err = data.get("error")
+                if isinstance(err, dict) and err.get("message"):
+                    return str(err["message"])
+                if data.get("detail"):
+                    return str(data["detail"])
+                if data.get("message"):
+                    return str(data["message"])
+        except Exception:
+            pass
+        return resp.text[:300]
+
     async def speech_to_text(
         self,
         audio_bytes: bytes,
@@ -115,7 +253,8 @@ class SarvamAIService:
                 ),
             }
 
-        files = {"file": (filename, audio_bytes, content_type)}
+        clean_filename, normalized_mime = self._normalize_audio_upload(filename, content_type)
+        files = {"file": (clean_filename, audio_bytes, normalized_mime)}
         data: dict[str, str] = {
             "model": "saaras:v4",
             "mode": "transcribe",
@@ -308,17 +447,22 @@ class SarvamAIService:
 
         if resp.status_code >= 400:
             raise SarvamServiceError(
-                f"Sarvam TTS error ({resp.status_code}): {resp.text[:300]}",
+                f"Sarvam TTS error ({resp.status_code}): {self._extract_error_message(resp)}",
                 status_code=resp.status_code,
             )
 
         payload = resp.json()
         audios = payload.get("audios") or []
         audio_b64 = audios[0] if audios else None
+        if not audio_b64:
+            raise SarvamServiceError(
+                "Sarvam TTS returned an empty audio response.",
+                status_code=502,
+            )
         return {
             "audio_base64": audio_b64,
-            "mime_type": "audio/wav" if audio_b64 else None,
-            "use_browser_tts": audio_b64 is None,
+            "mime_type": "audio/wav",
+            "use_browser_tts": False,
             "language_code": language_code,
             "request_id": payload.get("request_id"),
             "mode": "live",

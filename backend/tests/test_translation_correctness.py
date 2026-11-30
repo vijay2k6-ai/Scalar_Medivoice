@@ -465,3 +465,164 @@ def test_unsupported_language_code_rejected(client: TestClient):
     )
     assert res.status_code == 400
     assert "Unsupported" in res.json()["detail"]
+
+
+def test_stt_normalizes_webm_codecs_opus_mime_type(client: TestClient):
+    """
+    Browser MediaRecorder sends 'audio/webm;codecs=opus'.
+    Backend must preserve original bytes and forward 'audio/webm' with '.webm' filename.
+    """
+    from unittest.mock import AsyncMock, MagicMock
+
+    captured_files = []
+
+    async def fake_post(url, headers=None, files=None, data=None, json=None):
+        captured_files.append(files)
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {"transcript": "Aap kaise ho?", "language_code": "hi-IN"}
+        return resp
+
+    mock_client = AsyncMock()
+    mock_client.post.side_effect = fake_post
+    mock_client.__aenter__.return_value = mock_client
+    mock_client.__aexit__.return_value = None
+
+    sample_bytes = b"\x1a\x45\xdf\xa3fake-webm-opus-bytes"
+    with patch.dict(os.environ, {"SARVAM_API_KEY": "mock-key-no-real-calls"}):
+        client.put("/api/settings", json={"mode_preference": "live"})
+        with patch("services.sarvam_service.httpx.AsyncClient", return_value=mock_client):
+            res = client.post(
+                "/api/voice/stt",
+                files={"audio": ("recording.webm", sample_bytes, "audio/webm;codecs=opus")},
+                data={"language_code": "hi-IN"},
+            )
+            assert res.status_code == 200
+            assert res.json()["transcript"] == "Aap kaise ho?"
+            forwarded_name, forwarded_bytes, forwarded_mime = captured_files[0]["file"]
+            assert forwarded_name.endswith(".webm")
+            assert forwarded_bytes == sample_bytes
+            assert forwarded_mime == "audio/webm"
+
+
+def _make_pcm_wav_bytes(duration_sec: float, sample_rate: int = 16000) -> bytes:
+    import io
+    import wave
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(b"\x00\x00" * int(sample_rate * duration_sec))
+    return buf.getvalue()
+
+
+def test_wav_pcm_stt_accepted_and_over_15s_rejected(client: TestClient):
+    """Valid 16 kHz PCM WAV <= 15s forwards audio/wav; WAV > 15s is rejected with 400."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    captured_files = []
+
+    async def fake_post(url, headers=None, files=None, data=None, json=None):
+        captured_files.append(files)
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {"transcript": "ನನಗೆ ಜ್ವರ ಇದೆ", "language_code": "kn-IN"}
+        return resp
+
+    mock_client = AsyncMock()
+    mock_client.post.side_effect = fake_post
+    mock_client.__aenter__.return_value = mock_client
+    mock_client.__aexit__.return_value = None
+
+    valid_wav = _make_pcm_wav_bytes(1.0)
+    too_long_wav = _make_pcm_wav_bytes(16.0)
+
+    with patch.dict(os.environ, {"SARVAM_API_KEY": "mock-key-no-real-calls"}):
+        client.put("/api/settings", json={"mode_preference": "live"})
+        with patch("services.sarvam_service.httpx.AsyncClient", return_value=mock_client):
+            ok_res = client.post(
+                "/api/voice/stt",
+                files={"audio": ("recording.wav", valid_wav, "audio/wav")},
+                data={"language_code": "kn-IN"},
+            )
+            assert ok_res.status_code == 200
+            assert ok_res.json()["transcript"] == "ನನಗೆ ಜ್ವರ ಇದೆ"
+            forwarded_name, forwarded_bytes, forwarded_mime = captured_files[0]["file"]
+            assert forwarded_name.endswith(".wav")
+            assert forwarded_bytes == valid_wav
+            assert forwarded_mime == "audio/wav"
+
+            bad_res = client.post(
+                "/api/voice/stt",
+                files={"audio": ("too_long.wav", too_long_wav, "audio/wav")},
+                data={"language_code": "kn-IN"},
+            )
+            assert bad_res.status_code == 400
+            assert "15-second" in bad_res.json()["detail"]
+
+
+def test_demo_mode_supports_all_11_languages_and_tts(client: TestClient):
+    """Verify Demo Mode exact-match translations across all 11 languages and Demo TTS."""
+    from services.sarvam_service import _DEMO_ENGLISH_TRANSLATIONS
+
+    for lang_code, phrases in _DEMO_ENGLISH_TRANSLATIONS.items():
+        first_phrase, expected_en = next(iter(phrases.items()))
+        res = client.post(
+            "/api/voice/translate",
+            json={
+                "text": first_phrase,
+                "source_language_code": lang_code,
+                "target_language_code": "en-IN",
+            },
+        )
+        assert res.status_code == 200
+        assert res.json()["translated_text"] == expected_en
+        assert res.json()["is_demo"] is True
+
+    # Bidirectional Hindi <-> Kannada Demo Mode
+    hi_to_kn = client.post(
+        "/api/voice/translate",
+        json={
+            "text": "मुझे कल से बुखार और सिरदर्द है।",
+            "source_language_code": "hi-IN",
+            "target_language_code": "kn-IN",
+        },
+    )
+    assert hi_to_kn.status_code == 200
+    assert hi_to_kn.json()["translated_text"] == "ನನಗೆ ನಿನ್ನೆಯಿಂದ ಜ್ವರ ಮತ್ತು ತಲೆನೋವು ಇದೆ."
+
+    # Demo TTS across multiple target languages
+    for target_lang in ("hi-IN", "kn-IN", "ta-IN"):
+        tts_res = client.post(
+            "/api/voice/tts",
+            json={"text": "Test message", "language_code": target_lang},
+        )
+        assert tts_res.status_code == 200
+        assert tts_res.json()["use_browser_tts"] is True
+        assert tts_res.json()["language_code"] == target_lang
+
+
+def test_live_tts_empty_audio_returns_clear_error(client: TestClient):
+    """If Live Sarvam TTS returns an empty audios list, backend raises 502 with clear message."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"request_id": "req_1", "audios": []}
+
+    mock_client = AsyncMock()
+    mock_client.post.return_value = mock_resp
+    mock_client.__aenter__.return_value = mock_client
+    mock_client.__aexit__.return_value = None
+
+    with patch.dict(os.environ, {"SARVAM_API_KEY": "mock-key-no-real-calls"}):
+        client.put("/api/settings", json={"mode_preference": "live"})
+        with patch("services.sarvam_service.httpx.AsyncClient", return_value=mock_client):
+            res = client.post(
+                "/api/voice/tts",
+                json={"text": "ನಮಸ್ಕಾರ", "language_code": "kn-IN"},
+            )
+            assert res.status_code == 502
+            assert "empty audio" in res.json()["detail"].lower()

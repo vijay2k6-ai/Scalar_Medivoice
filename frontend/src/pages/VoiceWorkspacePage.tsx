@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AudioPlayerButton } from '../components/AudioPlayerButton'
+import { getDemoQuickSamples } from '../data/demoSamples'
 import { MAX_RECORDING_SECONDS, useAudioRecorder } from '../hooks/useAudioRecorder'
 import { api } from '../services/api'
 import type { ConversationMessage, LanguageOption, SystemStatus } from '../types'
@@ -385,16 +386,7 @@ export function VoiceWorkspacePage({
         {/* Quick Sample Phrases for Instant Exploration */}
         <div className="w-full max-w-2xl flex flex-wrap items-center justify-center gap-2 pt-1">
           <span className="text-[11px] font-medium text-slate-400">Quick sample:</span>
-          {(activeSpeaker === 'patient'
-            ? [
-                'मुझे कल से बुखार और सिरदर्द है।',
-                'मुझे पेनिसिलिन से एलर्जी है।',
-              ]
-            : [
-                'Please take a deep breath and tell me where it hurts.',
-                'Are you currently taking any medications?',
-              ]
-          ).map((sample) => (
+          {getDemoQuickSamples(activeSpeaker, sourceLang).map((sample) => (
             <button
               key={sample}
               type="button"
